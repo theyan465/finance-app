@@ -109,6 +109,13 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .kv select{-webkit-appearance:none;appearance:none;background:none;border:0;outline:0;color:var(--tx);font:inherit;font-weight:550;text-align:right;text-align-last:right;max-width:58%;text-overflow:ellipsis}
 .tx .amt{text-align:right}
 .tx .cv{display:block;font-style:normal;font-size:12px;color:var(--mut);font-weight:500;margin-top:1px}
+.crow{transition:opacity .15s}
+#cats .crow{cursor:pointer}
+#cats .crow.on{background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:12px}
+.crow.dim{opacity:.4}
+#split i.dim{opacity:.25}
+.clr{background:color-mix(in srgb,var(--c,var(--acc)) 16%,var(--s1));color:var(--tx);border:0;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:600;margin-right:8px}
+.cnt{color:var(--mut);font-size:13px}
 .lnk2{display:block;margin:16px auto 0;color:var(--mut);font-size:14px;padding:6px 10px}
 .rt{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0 0 18px}
 .big{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:18px 0 14px}
@@ -380,7 +387,7 @@ function fillCurSel(sel,val){
 
 let S=load();
 let view=new Date(); view.setDate(1);
-let editId=null, selCat=null, pendingSrc=null, newColor=PALETTE[0], selDay=null;
+let editId=null, selCat=null, pendingSrc=null, newColor=PALETTE[0], selDay=null, catFilter=null;
 
 function norm(s){
   s.cats=normCats(s.cats);
@@ -440,13 +447,17 @@ function render(){
   const ents=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   $('split').style.display=ents.length?'flex':'none';
   $('cats').style.display=ents.length?'block':'none';
-  $('split').innerHTML=ents.map(([c,v])=>`<i style="flex:${v};background:${catColor(c)}"></i>`).join('');
-  $('cats').innerHTML=ents.map(([c,v])=>`<div class="crow" style="--c:${catColor(c)}"><span class="dot"></span><span class="n">${esc(c)}</span><span class="p">${total?Math.round(v/total*100):0}%</span><span class="v">${fmt(v)}</span></div>`).join('');
-  $('count').textContent=items.length?items.length+' '+(items.length%10===1&&items.length%100!==11?'запись':(items.length%10>=2&&items.length%10<=4&&(items.length%100<10||items.length%100>=20)?'записи':'записей')):'';
+  if(catFilter&&!by[catFilter]&&!items.some(t=>t.cat===catFilter)&&!S.cats.some(c=>c.n===catFilter))catFilter=null;
+  const dim=c=>catFilter&&c!==catFilter?' dim':'';
+  $('split').innerHTML=ents.map(([c,v])=>`<i class="${dim(c).trim()}" style="flex:${v};background:${catColor(c)}"></i>`).join('');
+  $('cats').innerHTML=ents.map(([c,v])=>`<div class="crow${c===catFilter?' on':''}${dim(c)}" role="button" tabindex="0" data-cat="${esc(c)}" style="--c:${catColor(c)}"><span class="dot"></span><span class="n">${esc(c)}</span><span class="p">${total?Math.round(v/total*100):0}%</span><span class="v">${fmt(v)}</span></div>`).join('');
   renderCal(items);
-  if(selDay)$('count').innerHTML=`<button class="clr" id="clrDay">${esc(dayLabel(selDay))} · показать все</button>`;
-  const shown=selDay?items.filter(t=>t.date===selDay):items;
-  if(!shown.length){$('list').innerHTML=selDay?'<div class="empty"><b>В этот день трат нет</b>Нажми «Добавить», чтобы записать.</div>':'<div class="empty"><b>Пока пусто</b>Нажми «Добавить» или сфотографируй чек.</div>';return}
+  const shown=items.filter(t=>(!selDay||t.date===selDay)&&(!catFilter||t.cat===catFilter));
+  const n=shown.length,word=n%10===1&&n%100!==11?'запись':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'записи':'записей');
+  if(selDay||catFilter){
+    $('count').innerHTML=(selDay?`<button class="clr" data-clr="day">${esc(dayLabel(selDay))} ×</button>`:'')+(catFilter?`<button class="clr" data-clr="cat" style="--c:${catColor(catFilter)}">${esc(catFilter)} ×</button>`:'')+`<span class="cnt">${n} ${word} · ${fmt(shown.reduce((a,t)=>a+val(t),0))}</span>`;
+  }else $('count').textContent=items.length?n+' '+word:'';
+  if(!shown.length){$('list').innerHTML=(selDay||catFilter)?'<div class="empty"><b>Ничего не найдено</b>Нет трат с такими условиями в этом месяце.</div>':'<div class="empty"><b>Пока пусто</b>Нажми «Добавить» или сфотографируй чек.</div>';return}
   let h='',cur='',dayTot=0,buf='';
   const flush=()=>{if(cur)h+=`<div class="sec" style="margin-top:22px"><b>${esc(dayLabel(cur))}</b><span>${fmt(dayTot)}</span></div><div class="card">${buf}</div>`;buf='';dayTot=0};
   for(const t of shown){
@@ -480,7 +491,10 @@ $('monthBtn').onclick=()=>openSh('calSheet');
 $('cAll').onclick=()=>{selDay=null;closeSh('calSheet');render()};
 $('cToday').onclick=()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);selDay=today();closeSh('calSheet');render()};
 $('calSheet').addEventListener('click',e=>{if(e.target===$('calSheet'))closeSh('calSheet')});
-$('count').onclick=e=>{if(e.target.closest('#clrDay')){selDay=null;render()}};
+$('count').onclick=e=>{const b=e.target.closest('[data-clr]');if(!b)return;if(b.dataset.clr==='day')selDay=null;else catFilter=null;render()};
+const pickCat=row=>{if(!row)return;catFilter=catFilter===row.dataset.cat?null:row.dataset.cat;render();if(catFilter)$('count').scrollIntoView({block:'nearest',behavior:'smooth'})};
+$('cats').onclick=e=>pickCat(e.target.closest('.crow'));
+$('cats').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickCat(e.target.closest('.crow'))}};
 
 // ---------- листы ----------
 const openSh=id=>$(id).classList.add('on'), closeSh=id=>$(id).classList.remove('on');

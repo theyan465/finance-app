@@ -188,6 +188,29 @@ const sum = async page => norm(await page.textContent('#sum'));
     await p3.waitForLoadState('load');
     ok(await p3.evaluate(() => sessionStorage.getItem('rpc:delete_my_account') === '1'), 'кнопка удаления аккаунта вызывает delete_my_account');
 
+    console.log('11. Фильтр по категории');
+    const p4 = await newPage(browser);
+    await p4.goto(base); await p4.waitForSelector('#addBtn');
+    await addTx(p4, 100, 'PLN', 'Biedronka'); await addTx(p4, 10, 'USD', 'Uber'); await addTx(p4, 8, 'USD', 'Lidl');
+    ok(await p4.locator('#list .tx').count() === 3, 'без фильтра 3 траты');
+    await p4.click('#cats .crow[data-cat="Продукты"]');
+    ok(await p4.locator('#list .tx').count() === 2, 'фильтр «Продукты»: 2 траты');
+    ok(!/Uber/.test(await p4.textContent('#list')), 'Uber скрыт');
+    ok(/33,00/.test(norm(await p4.textContent('#count'))), 'сумма отфильтрованного 33,00: ' + norm(await p4.textContent('#count')));
+    ok(/43,00/.test(await sum(p4)), 'общий итог месяца не меняется: ' + await sum(p4));
+    ok(await p4.locator('#cats .crow.on').count() === 1, 'выбранная категория подсвечена');
+    await p4.click('#cats .crow[data-cat="Транспорт"]');
+    ok(await p4.locator('#list .tx').count() === 1 && /Uber/.test(await p4.textContent('#list')), 'переключение на «Транспорт»');
+    await p4.click('#count [data-clr="cat"]');
+    ok(await p4.locator('#list .tx').count() === 3, 'крестик на чипе снимает фильтр');
+    await p4.click('#cats .crow[data-cat="Продукты"]'); await p4.click('#cats .crow[data-cat="Продукты"]');
+    ok(await p4.locator('#list .tx').count() === 3, 'повторное нажатие снимает фильтр');
+    await p4.click('#cats .crow[data-cat="Транспорт"]');
+    await p4.click('#prev'); await p4.waitForTimeout(200);
+    ok(/Ничего не найдено/.test(await p4.textContent('#list')), 'в другом месяце фильтр остаётся, пусто');
+    await p4.click('#count [data-clr="cat"]');
+    ok(p4.errors.length === 0, 'нет ошибок JS (фильтр)');
+
     ok(page.errors.length === 0 && p2.errors.length === 0, 'нет ошибок JS на страницах ' + page.errors.concat(p2.errors).join('|'));
   } catch (e) { fail++; console.log('  CRASH', e.message); }
   finally { await browser.close(); srv.close(); }
