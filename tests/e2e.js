@@ -211,6 +211,46 @@ const sum = async page => norm(await page.textContent('#sum'));
     await p4.click('#count [data-clr="cat"]');
     ok(p4.errors.length === 0, 'нет ошибок JS (фильтр)');
 
+    console.log('12. Редактирование категорий');
+    const p5 = await newPage(browser);
+    p5.on('dialog', d => d.accept());
+    await p5.goto(base); await p5.waitForSelector('#addBtn');
+    await addTx(p5, 10, 'USD', 'Biedronka'); await addTx(p5, 5, 'USD', 'Uber');
+    await p5.click('#gear');
+    await p5.click('#sAdd'); await p5.fill('#ceName', ''); await p5.click('#ceSave');
+    ok(/Введи название/.test(await p5.textContent('#ceErr')), 'пустое название не принимается');
+    await p5.fill('#ceName', 'продукты'); await p5.click('#ceSave');
+    ok(/уже есть/.test(await p5.textContent('#ceErr')), 'дубликат (без учёта регистра) отклоняется');
+    await p5.fill('#ceName', 'Питомец'); await p5.click('#ceSw button:nth-child(3)'); await p5.click('#ceSave');
+    ok(await p5.locator('#sCats .crow[data-n="Питомец"]').count() === 1, 'новая категория «Питомец» добавлена');
+    ok((await p5.evaluate(() => S.cats.find(c => c.n === 'Питомец').c)) === '#6aa6ff', 'выбран цвет из палитры');
+    await p5.click('#sCats .crow[data-n="Продукты"]');
+    await p5.waitForTimeout(400);
+    ok(await p5.locator('#ceDel').isVisible(), 'у существующей есть кнопка удаления: ' + JSON.stringify(await p5.evaluate(() => { const e = document.getElementById('ceDel'); const r = e.getBoundingClientRect(); return [e.hidden, getComputedStyle(e).display, r.width, r.height]; })));
+    await p5.fill('#ceName', 'Еда'); await p5.click('#ceSave');
+    ok(await p5.locator('#sCats .crow[data-n="Еда"]').count() === 1 && await p5.locator('#sCats .crow[data-n="Продукты"]').count() === 0, 'категория переименована');
+    ok(await p5.evaluate(() => S.tx.find(t => t.note === 'Biedronka').cat) === 'Еда', 'траты перешли на новое имя');
+    ok(await p5.evaluate(() => S.tx.find(t => t.note === 'Biedronka').dirty === true), 'изменённые траты помечены к синхронизации');
+    ok(await p5.evaluate(() => guessCat('Lidl')) === 'Еда', 'автоопределение работает после переименования');
+    await p5.click('#sCats .crow[data-n="Еда"]'); await p5.evaluate(() => { const i = document.getElementById('ceCustom'); i.value = '#112233'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await p5.click('#ceSave');
+    ok(await p5.evaluate(() => S.cats.find(c => c.n === 'Еда').c) === '#112233', 'свой цвет сохранён');
+    await p5.click('#sClose'); await p5.waitForTimeout(200);
+    ok(await p5.locator('#cats .crow[data-cat="Еда"]').count() === 1, 'в разбивке новое имя');
+    await p5.click('#cats .crow[data-cat="Еда"]');
+    await p5.click('#gear'); await p5.click('#sCats .crow[data-n="Еда"]'); await p5.click('#ceSave'); await p5.click('#sClose');
+    await p5.click('#gear'); await p5.click('#sCats .crow[data-n="Еда"]');
+    await p5.fill('#ceName', 'Еда дома'); await p5.click('#ceSave'); await p5.click('#sClose'); await p5.waitForTimeout(200);
+    ok(/Еда дома/.test(norm(await p5.textContent('#count'))), 'активный фильтр переехал на новое имя');
+    await p5.click('#count [data-clr="cat"]');
+    await p5.click('#gear'); await p5.click('#sCats .crow[data-n="Еда дома"]'); await p5.click('#ceDel'); await p5.waitForTimeout(200);
+    ok(await p5.locator('#sCats .crow[data-n="Еда дома"]').count() === 0, 'категория удалена');
+    ok(await p5.evaluate(() => S.tx.find(t => t.note === 'Biedronka').cat) === 'Другое', 'траты перенесены в «Другое»');
+    await p5.click('#sClose');
+    await p5.reload(); await p5.waitForSelector('#addBtn');
+    ok(await p5.evaluate(() => S.cats.some(c => c.n === 'Питомец') && !S.cats.some(c => c.n === 'Еда дома')), 'изменения сохранились после перезагрузки');
+    ok(p5.errors.length === 0, 'нет ошибок JS (категории)');
+
     ok(page.errors.length === 0 && p2.errors.length === 0, 'нет ошибок JS на страницах ' + page.errors.concat(p2.errors).join('|'));
   } catch (e) { fail++; console.log('  CRASH', e.message); }
   finally { await browser.close(); srv.close(); }

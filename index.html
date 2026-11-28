@@ -149,6 +149,10 @@ input.in:focus{border-color:var(--mut)}
 .lnk{display:block;width:100%;text-align:left;padding:14px 16px;font-size:15px;font-weight:550}
 .lnk+.lnk,.kv+.lnk{border-top:1px solid var(--line)}
 .lnk.red{color:var(--danger)}
+.cpick{width:100%;height:44px;border:1px solid var(--line);border-radius:14px;background:var(--s1);padding:4px}
+.btn.red{color:var(--danger)}
+.crow .chev{width:16px;height:16px;stroke:var(--mut);fill:none;stroke-width:2;flex:none}
+#sCats .crow{cursor:pointer}
 .sw{display:flex;gap:10px;flex-wrap:wrap;margin:12px 4px 0}
 .sw button{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--bg)}
 .sw button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tx)}
@@ -275,8 +279,8 @@ input.in:focus{border-color:var(--mut)}
 
     <h3>Категории</h3>
     <div class="card" id="sCats"></div>
-    <div class="row2"><input class="in" id="sName" placeholder="Новая категория"><button class="btn pri" id="sAdd">Добавить</button></div>
-    <div class="sw" id="sSw"></div>
+    <div class="hint">Нажми на категорию, чтобы изменить название или цвет.</div>
+    <div class="card" style="margin-top:10px"><button class="lnk" id="sAdd">Добавить категорию</button></div>
 
     <h3>Apple Pay</h3>
     <div class="card"><div class="kv"><span>Ссылка</span><b id="sLinkTxt"></b></div><button class="lnk" id="sCopy">Скопировать ссылку для «Команд»</button></div>
@@ -304,6 +308,16 @@ input.in:focus{border-color:var(--mut)}
   <div class="err" id="pwErr"></div>
   <div class="btns"><button class="btn" id="pwGen">Сгенерировать</button><button class="btn pri" id="pwSave">Сохранить</button></div>
 </div></div>
+<div class="sheet" id="catSheet"><div class="panel">
+  <div class="grab"></div>
+  <div class="phead"><h2 id="ceTitle">Категория</h2><button class="ico" id="ceX" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label class="field"><span>Название</span><input class="in" id="ceName" maxlength="30" autocomplete="off"></label>
+  <label class="field"><span>Цвет</span></label>
+  <div class="sw" id="ceSw"></div>
+  <label class="field"><span>Свой цвет</span><input type="color" id="ceCustom" class="cpick"></label>
+  <div class="err" id="ceErr"></div>
+  <div class="btns"><button class="btn red" id="ceDel">Удалить</button><button class="btn pri" id="ceSave">Сохранить</button></div>
+</div></div>
 <div id="toast"></div>
 
 <script>
@@ -317,7 +331,7 @@ const RULES={'Продукты':/пятёрочка|пятерочка|магн�
 'Связь и подписки':/netflix|spotify|apple\.com|icloud|google|youtube|мтс|билайн|мегафон|tele2|yota|subscription/i,
 'Развлечения':/cinema|кино|steam|playstation|xbox|театр|concert/i,
 'Одежда':/zara|h&m|uniqlo|wildberries|lamoda|nike|adidas|одежд/i};
-const normCats=a=>(a||[]).map((c,i)=>({n:c.n,c:c.c||(DEF_CATS.find(d=>d[0]===c.n)||[])[1]||PALETTE[i%PALETTE.length]}));
+const normCats=a=>(a||[]).map((c,i)=>({n:c.n,c:c.c||(DEF_CATS.find(d=>d[0]===c.n)||[])[1]||PALETTE[i%PALETTE.length],...(c.k?{k:c.k}:{})}));
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -413,7 +427,7 @@ const fmt=(n,c)=>{const[i,d]=numParts(n);return i+','+d+' '+sym(c||S.base)};
 const moneyHtml=n=>{const[i,d]=numParts(n);return `${i}<small>,${d}</small>`};
 let toastT;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2400)}
-function guessCat(text){for(const [c,re] of Object.entries(RULES)){if(re.test(text||'')&&S.cats.some(x=>x.n===c))return c}return S.cats.some(x=>x.n==='Другое')?'Другое':(S.cats[S.cats.length-1]||{}).n}
+function guessCat(text){for(const [c,re] of Object.entries(RULES)){const hit=S.cats.find(x=>(x.k||x.n)===c);if(hit&&re.test(text||''))return hit.n}return S.cats.some(x=>x.n==='Другое')?'Другое':(S.cats[S.cats.length-1]||{}).n}
 function parseAmount(v){
   let s=String(v).replace(/\s/g,'');
   const lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
@@ -644,8 +658,8 @@ $('file').onchange=async e=>{
 // ---------- настройки ----------
 function drawSet(){
   fillCurSel($('sBase'),S.base);fillCurSel($('sDef'),S.defCur);
-  $('sCats').innerHTML=S.cats.map(c=>`<div class="crow" style="--c:${c.c}"><span class="dot"></span><span class="n">${esc(c.n)}</span><button class="x" data-n="${esc(c.n)}" aria-label="Удалить категорию"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('');
-  $('sSw').innerHTML=PALETTE.map(c=>`<button type="button" class="${c===newColor?'on':''}" style="--c:${c}" data-c="${c}" aria-label="Цвет"></button>`).join('');
+  const cnt={};S.tx.forEach(t=>{if(!t.del)cnt[t.cat]=(cnt[t.cat]||0)+1});
+  $('sCats').innerHTML=S.cats.map(c=>`<div class="crow" role="button" tabindex="0" data-n="${esc(c.n)}" style="--c:${c.c}"><span class="dot"></span><span class="n">${esc(c.n)}</span><span class="p">${cnt[c.n]||''}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`).join('');
   const link=applePayLink();$('sLinkTxt').textContent=link.replace(/^https?:\/\//,'');
 }
 const applePayLink=()=>location.origin+location.pathname+'#add?amount=AMOUNT&merchant=MERCHANT';
@@ -655,9 +669,51 @@ $('sClose').onclick=()=>{closeSh('set');try{
   if(b!==S.base||d!==S.defCur){S.base=b;S.cur=sym(b);S.defCur=d;setTouch()}
   save();render();ensureRates()}catch(e){toast('Ошибка: '+e.message)}};
 $('sX').onclick=()=>$('sClose').onclick();
-$('sSw').onclick=e=>{const b=e.target.closest('button');if(!b)return;newColor=b.dataset.c;drawSet()};
-$('sAdd').onclick=()=>{const n=$('sName').value.trim();if(!n||S.cats.some(c=>c.n===n))return;S.cats.push({n,c:newColor});newColor=PALETTE[(S.cats.length)%PALETTE.length];setTouch();$('sName').value='';save();drawSet()};
-$('sCats').onclick=e=>{const b=e.target.closest('.x');if(!b)return;if(S.cats.length<=1)return;if(confirm('Удалить категорию «'+b.dataset.n+'»? Старые траты сохранятся.')){S.cats=S.cats.filter(c=>c.n!==b.dataset.n);setTouch();save();drawSet()}};
+// ---------- редактор категории ----------
+let ceOld=null,ceColor=PALETTE[0];
+function drawCeSw(){$('ceSw').innerHTML=PALETTE.map(c=>`<button type="button" class="${c.toLowerCase()===ceColor.toLowerCase()?'on':''}" style="--c:${c}" data-c="${c}" aria-label="Цвет"></button>`).join('');$('ceCustom').value=/^#[0-9a-f]{6}$/i.test(ceColor)?ceColor:'#9aa3b2'}
+function openCatEdit(name){
+  const c=name?S.cats.find(x=>x.n===name):null;ceOld=c?c.n:null;
+  $('ceTitle').textContent=c?'Категория':'Новая категория';$('ceName').value=c?c.n:'';
+  ceColor=c?c.c:PALETTE[S.cats.length%PALETTE.length];$('ceDel').hidden=!c;$('ceErr').textContent='';
+  drawCeSw();openSh('catSheet');if(!c)setTimeout(()=>$('ceName').focus(),250);
+}
+$('sAdd').onclick=()=>openCatEdit();
+$('sCats').onclick=e=>{const r=e.target.closest('.crow');if(r)openCatEdit(r.dataset.n)};
+$('sCats').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const r=e.target.closest('.crow');if(r){e.preventDefault();openCatEdit(r.dataset.n)}}};
+$('ceSw').onclick=e=>{const b=e.target.closest('button');if(!b)return;ceColor=b.dataset.c;drawCeSw()};
+$('ceCustom').oninput=e=>{ceColor=e.target.value;$('ceSw').querySelectorAll('button').forEach(b=>b.classList.remove('on'))};
+const closeCe=()=>closeSh('catSheet');
+$('ceX').onclick=closeCe;$('catSheet').addEventListener('click',e=>{if(e.target===$('catSheet'))closeCe()});
+$('ceSave').onclick=()=>{
+  const n=$('ceName').value.trim();
+  if(!n){$('ceErr').textContent='Введи название';return}
+  if(S.cats.some(c=>c.n.toLowerCase()===n.toLowerCase()&&c.n!==ceOld)){$('ceErr').textContent='Такая категория уже есть';return}
+  if(ceOld===null){S.cats.push({n,c:ceColor})}
+  else{
+    const c=S.cats.find(x=>x.n===ceOld);
+    if(n!==ceOld){
+      if(!c.k&&RULES[ceOld])c.k=ceOld;
+      S.tx.forEach(t=>{if(t.cat===ceOld){t.cat=n;touch(t)}});
+      if(catFilter===ceOld)catFilter=n;
+      c.n=n;
+    }
+    c.c=ceColor;
+  }
+  setTouch();save();closeCe();drawSet();render();
+};
+$('ceDel').onclick=()=>{
+  if(ceOld===null)return;
+  if(S.cats.length<=1){toast('Нужна хотя бы одна категория');return}
+  const to=(S.cats.find(c=>c.n==='Другое'&&c.n!==ceOld)||S.cats.find(c=>c.n!==ceOld)).n;
+  const used=S.tx.filter(t=>!t.del&&t.cat===ceOld);
+  const msg=used.length?`Удалить «${ceOld}»? ${used.length} трат перейдут в «${to}».`:`Удалить «${ceOld}»?`;
+  if(!confirm(msg))return;
+  S.tx.forEach(t=>{if(t.cat===ceOld){t.cat=to;touch(t)}});
+  if(catFilter===ceOld)catFilter=null;
+  S.cats=S.cats.filter(c=>c.n!==ceOld);
+  setTouch();save();closeCe();drawSet();render();
+};
 $('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(applePayLink().replace('AMOUNT','').replace('MERCHANT',''));toast('Ссылка скопирована')}catch(e){prompt('Скопируй ссылку:',applePayLink())}};
 $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='finance-backup-'+today()+'.json';a.click()};
 $('imp').onclick=()=>$('impFile').click();
