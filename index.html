@@ -149,6 +149,9 @@ input.in:focus{border-color:var(--mut)}
 .lnk{display:block;width:100%;text-align:left;padding:14px 16px;font-size:15px;font-weight:550}
 .lnk+.lnk,.kv+.lnk{border-top:1px solid var(--line)}
 .lnk.red{color:var(--danger)}
+.langs{display:flex;gap:8px;margin:0 0 18px}
+.langs button{padding:6px 12px;border-radius:14px;border:1px solid var(--line);background:var(--s1);color:var(--mut);font-size:13px;font-weight:600}
+.langs button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .cpick{width:100%;height:44px;border:1px solid var(--line);border-radius:14px;background:var(--s1);padding:4px}
 .btn.red{color:var(--danger)}
 .crow .chev{width:16px;height:16px;stroke:var(--mut);fill:none;stroke-width:2;flex:none}
@@ -183,6 +186,7 @@ input.in:focus{border-color:var(--mut)}
   <div class="auth-in">
     <div class="brand">Траты</div>
     <p class="tag">Личный учёт финансов</p>
+    <div class="langs" id="aLangs"></div>
     <h2 class="rt" id="aTitle" hidden>Новый пароль</h2>
     <div class="tabs" id="aTabs"><button type="button" data-m="in" class="on">Вход</button><button type="button" data-m="up">Регистрация</button></div>
     <form id="aForm" novalidate>
@@ -230,7 +234,7 @@ input.in:focus{border-color:var(--mut)}
     <div class="phead"><h2 id="sheetTitle">Новая трата</h2><button class="ico" id="fX" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="big"><input id="fAmount" inputmode="decimal" placeholder="0" autocomplete="off"></div>
     <div class="currow"><select id="fCurSel" class="cursel" aria-label="Валюта"></select><span class="conv" id="fConv"></span></div>
-    <label class="field"><span>Название</span><input class="in" id="fNote" placeholder="Например, Пятёрочка"></label>
+    <label class="field"><span>Название</span><input class="in" id="fNote" placeholder="Например, Сільпо"></label>
     <div class="field"><span>Категория</span><div class="chips" id="fCats"></div></div>
     <label class="field"><span>Дата</span><input class="in" id="fDate" type="date"></label>
     <div class="hint" id="ocrHint"></div>
@@ -269,6 +273,9 @@ input.in:focus{border-color:var(--mut)}
     <div id="adm" hidden><h3>Администрирование</h3>
       <div class="card"><button class="lnk" id="admOpen">Пользователи и пароли</button></div>
     </div>
+
+    <h3>Язык</h3>
+    <div class="card"><label class="kv"><span>Язык</span><select id="sLang"></select></label></div>
 
     <h3>Валюты</h3>
     <div class="card">
@@ -324,20 +331,183 @@ input.in:focus{border-color:var(--mut)}
 const KEY='fin.v1';
 const PALETTE=['#4fd1a5','#ff8a5b','#6aa6ff','#b69cff','#ff6b8b','#f5c451','#e58ad9','#5ed0e6','#9bd45b','#9aa3b2'];
 const DEF_CATS=[['Продукты','#4fd1a5'],['Кафе и рестораны','#ff8a5b'],['Транспорт','#6aa6ff'],['Жильё','#b69cff'],['Здоровье','#ff6b8b'],['Развлечения','#f5c451'],['Одежда','#e58ad9'],['Связь и подписки','#5ed0e6'],['Подарки','#9bd45b'],['Другое','#9aa3b2']];
-const RULES={'Продукты':/пятёрочка|пятерочка|магнит|перекрёсток|перекресток|лента|дикси|вкусвилл|ашан|market|grocery|supermarket|spar|lidl|aldi|tesco|walmart|costco|stokrotka|biedronka|żabka|zabka|carrefour|auchan|kaufland|dino|netto|rossmann|intermarch/i,
-'Кафе и рестораны':/кафе|ресторан|coffee|кофе|starbucks|mcdonald|burger|kfc|pizza|пицц|sushi|суши|bar\b|бар\b|cafe|restaurant/i,
-'Транспорт':/taxi|такси|uber|bolt|яндекс.?go|metro|метро|азс|fuel|shell|bp\b|lukoil|парков|parking|rail|ржд/i,
-'Здоровье':/аптек|pharm|clinic|клиник|стоматолог|dental/i,
-'Связь и подписки':/netflix|spotify|apple\.com|icloud|google|youtube|мтс|билайн|мегафон|tele2|yota|subscription/i,
-'Развлечения':/cinema|кино|steam|playstation|xbox|театр|concert/i,
-'Одежда':/zara|h&m|uniqlo|wildberries|lamoda|nike|adidas|одежд/i};
-const normCats=a=>(a||[]).map((c,i)=>({n:c.n,c:c.c||(DEF_CATS.find(d=>d[0]===c.n)||[])[1]||PALETTE[i%PALETTE.length],...(c.k?{k:c.k}:{})}));
+// ---------- языки: ru (исходный текст = ключ), en, uk ----------
+const TR={
+'Траты':{en:'Expenses',uk:'Витрати'},
+'Личный учёт финансов':{en:'Personal finance tracker',uk:'Особистий облік фінансів'},
+'Новый пароль':{en:'New password',uk:'Новий пароль'},
+'Вход':{en:'Sign in',uk:'Вхід'},
+'Регистрация':{en:'Sign up',uk:'Реєстрація'},
+'Пароль':{en:'Password',uk:'Пароль'},
+'Минимум 6 символов':{en:'At least 6 characters',uk:'Мінімум 6 символів'},
+'Новый пароль (от 6 символов)':{en:'New password (6+ characters)',uk:'Новий пароль (від 6 символів)'},
+'Код доступа':{en:'Access code',uk:'Код доступу'},
+'Войти':{en:'Sign in',uk:'Увійти'},
+'Создать аккаунт':{en:'Create account',uk:'Створити акаунт'},
+'Сохранить пароль':{en:'Save password',uk:'Зберегти пароль'},
+'Забыли пароль?':{en:'Forgot password?',uk:'Забули пароль?'},
+'Предыдущий месяц':{en:'Previous month',uk:'Попередній місяць'},
+'Следующий месяц':{en:'Next month',uk:'Наступний місяць'},
+'Открыть календарь':{en:'Open calendar',uk:'Відкрити календар'},
+'Потрачено за месяц':{en:'Spent this month',uk:'Витрачено за місяць'},
+'Операции':{en:'Transactions',uk:'Операції'},
+'Настройки':{en:'Settings',uk:'Налаштування'},
+'Добавить чек: фото или файл':{en:'Add receipt: photo or file',uk:'Додати чек: фото або файл'},
+'Добавить':{en:'Add',uk:'Додати'},
+'Новая трата':{en:'New expense',uk:'Нова витрата'},
+'Правка':{en:'Edit',uk:'Редагування'},
+'Закрыть':{en:'Close',uk:'Закрити'},
+'Валюта':{en:'Currency',uk:'Валюта'},
+'Название':{en:'Name',uk:'Назва'},
+'Например, Сільпо':{en:'e.g. Silpo',uk:'Наприклад, Сільпо'},
+'Категория':{en:'Category',uk:'Категорія'},
+'Дата':{en:'Date',uk:'Дата'},
+'Удалить':{en:'Delete',uk:'Видалити'},
+'Отмена':{en:'Cancel',uk:'Скасувати'},
+'Сохранить':{en:'Save',uk:'Зберегти'},
+'Весь месяц':{en:'Whole month',uk:'Весь місяць'},
+'Сегодня':{en:'Today',uk:'Сьогодні'},
+'Вчера':{en:'Yesterday',uk:'Вчора'},
+'Аккаунт':{en:'Account',uk:'Акаунт'},
+'Синхронизация':{en:'Sync',uk:'Синхронізація'},
+'Синхронизировать сейчас':{en:'Sync now',uk:'Синхронізувати зараз'},
+'Синхронизация…':{en:'Syncing…',uk:'Синхронізація…'},
+'Обновлено':{en:'Updated',uk:'Оновлено'},
+'Готово':{en:'Done',uk:'Готово'},
+'Выйти':{en:'Sign out',uk:'Вийти'},
+'Удалить аккаунт и данные':{en:'Delete account and data',uk:'Видалити акаунт і дані'},
+'Администрирование':{en:'Administration',uk:'Адміністрування'},
+'Пользователи и пароли':{en:'Users and passwords',uk:'Користувачі та паролі'},
+'Пользователи':{en:'Users',uk:'Користувачі'},
+'Язык':{en:'Language',uk:'Мова'},
+'Валюты':{en:'Currencies',uk:'Валюти'},
+'Основная (итоги)':{en:'Main (totals)',uk:'Основна (підсумки)'},
+'По умолчанию при вводе':{en:'Default when adding',uk:'За замовчуванням при введенні'},
+'Трата хранится в той валюте, в которой ты платил. Итоги, категории и календарь считаются в основной валюте по курсу на дату траты (ЕЦБ).':{en:'Each expense is stored in the currency you paid in. Totals, categories and the calendar are calculated in the main currency at the rate on the expense date (ECB).',uk:'Витрата зберігається у валюті, в якій ти платив. Підсумки, категорії та календар рахуються в основній валюті за курсом на дату витрати (ЄЦБ).'},
+'Категории':{en:'Categories',uk:'Категорії'},
+'Нажми на категорию, чтобы изменить название или цвет.':{en:'Tap a category to change its name or color.',uk:'Натисни на категорію, щоб змінити назву або колір.'},
+'Добавить категорию':{en:'Add category',uk:'Додати категорію'},
+'Новая категория':{en:'New category',uk:'Нова категорія'},
+'Ссылка':{en:'Link',uk:'Посилання'},
+'Скопировать ссылку для «Команд»':{en:'Copy link for Shortcuts',uk:'Скопіювати посилання для «Команд»'},
+'Данные':{en:'Data',uk:'Дані'},
+'Экспорт в файл':{en:'Export to file',uk:'Експорт у файл'},
+'Импорт из файла':{en:'Import from file',uk:'Імпорт із файлу'},
+'Сгенерировать':{en:'Generate',uk:'Згенерувати'},
+'Цвет':{en:'Color',uk:'Колір'},
+'Свой цвет':{en:'Custom color',uk:'Свій колір'},
+'к прошлому месяцу':{en:'vs last month',uk:'до минулого місяця'},
+'{n} без курса, загрузится при сети':{en:'{n} without rate, will load when online',uk:'{n} без курсу, завантажиться при мережі'},
+'Ничего не найдено':{en:'Nothing found',uk:'Нічого не знайдено'},
+'Нет трат с такими условиями в этом месяце.':{en:'No expenses match these filters this month.',uk:'Немає витрат за такими умовами в цьому місяці.'},
+'Пока пусто':{en:'Nothing here yet',uk:'Поки порожньо'},
+'Нажми «Добавить» или сфотографируй чек.':{en:'Tap “Add” or photograph a receipt.',uk:'Натисни «Додати» або сфотографуй чек.'},
+'чек':{en:'receipt',uk:'чек'},
+'Без названия':{en:'Untitled',uk:'Без назви'},
+'курс ожидается':{en:'rate pending',uk:'курс очікується'},
+'курс':{en:'rate',uk:'курс'},
+'курс загрузится позже':{en:'rate will load later',uk:'курс завантажиться пізніше'},
+'к':{en:'k',uk:'к'},
+'Введи сумму':{en:'Enter an amount',uk:'Введи суму'},
+'Удалить трату?':{en:'Delete this expense?',uk:'Видалити витрату?'},
+'Не удалось загрузить OCR (нужен интернет)':{en:'Could not load OCR (internet needed)',uk:'Не вдалося завантажити розпізнавання (потрібен інтернет)'},
+'Распознаю чек…':{en:'Reading receipt…',uk:'Розпізнаю чек…'},
+'Распознано автоматически — проверь сумму и название.':{en:'Recognized automatically — check the amount and name.',uk:'Розпізнано автоматично — перевір суму та назву.'},
+'Ошибка распознавания':{en:'Recognition error',uk:'Помилка розпізнавання'},
+'Ошибка':{en:'Error',uk:'Помилка'},
+'Введи название':{en:'Enter a name',uk:'Введи назву'},
+'Такая категория уже есть':{en:'This category already exists',uk:'Така категорія вже є'},
+'Нужна хотя бы одна категория':{en:'At least one category is required',uk:'Потрібна хоча б одна категорія'},
+'Удалить «{c}»?':{en:'Delete “{c}”?',uk:'Видалити «{c}»?'},
+'Удалить «{c}»? Витрат: {n}. Они перейдут в «{to}».':{en:'Delete “{c}”? Expenses: {n}. They will move to “{to}”.',uk:'Видалити «{c}»? Витрат: {n}. Їх буде перенесено до «{to}».'},
+'Ссылка скопирована':{en:'Link copied',uk:'Посилання скопійовано'},
+'Скопируй ссылку:':{en:'Copy the link:',uk:'Скопіюй посилання:'},
+'Заменить текущие данные импортируемыми?':{en:'Replace current data with the imported data?',uk:'Замінити поточні дані імпортованими?'},
+'Неверный файл':{en:'Invalid file',uk:'Неправильний файл'},
+'Оплата Apple Pay — введи сумму.':{en:'Apple Pay payment — enter the amount.',uk:'Оплата Apple Pay — введи суму.'},
+'Записано: ':{en:'Saved: ',uk:'Записано: '},
+'Ссылка недействительна или устарела. Запроси новое письмо.':{en:'The link is invalid or expired. Request a new email.',uk:'Посилання недійсне або застаріло. Запроси новий лист.'},
+'Это другой аккаунт. Заменить данные на устройстве данными этого аккаунта?':{en:'This is a different account. Replace the data on this device with this account’s data?',uk:'Це інший акаунт. Замінити дані на пристрої даними цього акаунта?'},
+'Неверный email или пароль':{en:'Wrong email or password',uk:'Неправильний email або пароль'},
+'Этот email уже зарегистрирован':{en:'This email is already registered',uk:'Цей email уже зареєстровано'},
+'Неверный код доступа или он уже использован':{en:'Wrong access code, or it has already been used',uk:'Неправильний код доступу або він уже використаний'},
+'Пароль слишком короткий (от 6 символов)':{en:'Password is too short (6+ characters)',uk:'Пароль закороткий (від 6 символів)'},
+'Проверь email':{en:'Check your email',uk:'Перевір email'},
+'Слишком много попыток, подожди немного':{en:'Too many attempts, wait a bit',uk:'Забагато спроб, зачекай трохи'},
+'Письмо отправить нельзя: почта не настроена для этого адреса':{en:'Cannot send the email: mail is not set up for this address',uk:'Лист надіслати не можна: пошту не налаштовано для цієї адреси'},
+'Новый пароль должен отличаться от старого':{en:'The new password must differ from the old one',uk:'Новий пароль має відрізнятися від старого'},
+'Ссылка устарела. Запроси новое письмо.':{en:'The link has expired. Request a new email.',uk:'Посилання застаріло. Запроси новий лист.'},
+'Нет соединения':{en:'No connection',uk:'Немає з’єднання'},
+'Пароль от 6 символов':{en:'Password must be 6+ characters',uk:'Пароль від 6 символів'},
+'Пароль изменён':{en:'Password changed',uk:'Пароль змінено'},
+'Пароль изменён: ':{en:'Password changed: ',uk:'Пароль змінено: '},
+'Напиши администратору: он задаст тебе новый пароль.':{en:'Ask the administrator: they will set a new password for you.',uk:'Напиши адміністратору: він задасть тобі новий пароль.'},
+'Введи email и пароль от 6 символов':{en:'Enter an email and a password of 6+ characters',uk:'Введи email і пароль від 6 символів'},
+'Введи код доступа':{en:'Enter the access code',uk:'Введи код доступу'},
+'Проверь почту и подтверди email.':{en:'Check your inbox and confirm your email.',uk:'Перевір пошту та підтверди email.'},
+'Не удалось выполнить действие по ссылке.':{en:'Could not complete the action from the link.',uk:'Не вдалося виконати дію за посиланням.'},
+'Загрузка…':{en:'Loading…',uk:'Завантаження…'},
+'Всего пользователей: ':{en:'Total users: ',uk:'Усього користувачів: '},
+'без email':{en:'no email',uk:'без email'},
+' · вы':{en:' · you',uk:' · ти'},
+'рег.':{en:'reg.',uk:'реєстр.'},
+'вход':{en:'last login',uk:'вхід'},
+'трат':{en:'expenses',uk:'витрат'},
+'Удалить аккаунт и все данные безвозвратно?':{en:'Delete the account and all data permanently?',uk:'Видалити акаунт і всі дані безповоротно?'},
+'Точно удалить? Отменить нельзя.':{en:'Really delete? This cannot be undone.',uk:'Точно видалити? Скасувати не можна.'},
+'Выйти из аккаунта? Данные на устройстве сохранятся.':{en:'Sign out? Data on this device will be kept.',uk:'Вийти з акаунта? Дані на пристрої збережуться.'},
+'Одежда':{en:'Clothing',uk:'Одяг'},
+'Продукты':{en:'Groceries',uk:'Продукти'},
+'Кафе и рестораны':{en:'Cafes & restaurants',uk:'Кафе та ресторани'},
+'Транспорт':{en:'Transport',uk:'Транспорт'},
+'Жильё':{en:'Housing',uk:'Житло'},
+'Здоровье':{en:'Health',uk:'Здоров’я'},
+'Развлечения':{en:'Entertainment',uk:'Розваги'},
+'Связь и подписки':{en:'Phone & subscriptions',uk:'Зв’язок і підписки'},
+'Подарки':{en:'Gifts',uk:'Подарунки'},
+'Другое':{en:'Other',uk:'Інше'}
+};
+const LANGS={uk:{loc:'uk-UA',name:'Українська'},ru:{loc:'ru-RU',name:'Русский'},en:{loc:'en-GB',name:'English'}};
+let L=(()=>{try{const s=localStorage.getItem('fin.lang');if(LANGS[s])return s}catch(e){}const n=(navigator.language||'').slice(0,2).toLowerCase();return LANGS[n]?n:'en'})();
+let LOC=LANGS[L].loc;
+const trIn=(l,s)=>l==='ru'?s:((TR[s]&&TR[s][l])||s);
+const T=(s,p)=>{let r=trIn(L,s);if(p)r=r.replace(/\{(\w+)\}/g,(m,k)=>p[k]);return r};
+const plural=n=>{
+  if(L==='en')return n===1?'entry':'entries';
+  const a=n%10,b=n%100,one=a===1&&b!==11,few=a>=2&&a<=4&&(b<10||b>=20);
+  return L==='uk'?(one?'запис':few?'записи':'записів'):(one?'запись':few?'записи':'записей');
+};
+const curName=c=>{try{return new Intl.DisplayNames([LOC],{type:'currency'}).of(c)||c}catch(e){return c}};
+const weekdays=()=>[...Array(7)].map((_,i)=>new Date(2024,0,1+i).toLocaleDateString(LOC,{weekday:'short'}));
+// перевод статической разметки (исходный текст запоминается, переключение языка обратимо)
+const SKIP_IDS=new Set(['sum','delta','cats','split','count','list','cal','sCats','fCats','ceSw','admList','admHint','toast','aErr','pwErr','ceErr','pwWho','syncStat','fConv','ocrHint','sLinkTxt','month','cTitle','sheetTitle','ceTitle','aGo','fCurSel','sBase','sDef','sLang','aLangs','acEmail']);
+const _ot=new WeakMap(),_oa=new WeakMap();
+function trStatic(){
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
+    if(!n.nodeValue.trim())return NodeFilter.FILTER_REJECT;
+    for(let e=n.parentElement;e;e=e.parentElement){if(e.tagName==='SCRIPT'||e.tagName==='STYLE'||SKIP_IDS.has(e.id))return NodeFilter.FILTER_REJECT}
+    return NodeFilter.FILTER_ACCEPT}});
+  let n;while((n=w.nextNode())){let o=_ot.get(n);if(o===undefined){o=n.nodeValue;_ot.set(n,o)}const k=o.trim();n.nodeValue=o.replace(k,T(k))}
+  document.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>{
+    let o=_oa.get(el);if(!o){o={};['placeholder','aria-label','title'].forEach(a=>{if(el.hasAttribute(a))o[a]=el.getAttribute(a)});_oa.set(el,o)}
+    for(const a in o)el.setAttribute(a,T(o[a]))});
+  document.title=T('Траты');const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=T('Траты');
+  document.documentElement.lang=L;
+}
+const RULES={'Продукты':/сільпо|сильпо|silpo|атб|\batb\b|новус|novus|фора\b|\bfora\b|varus|варус|ашан|auchan|рукавичка|market|маркет|grocery|supermarket|spar|lidl|aldi|tesco|walmart|costco|stokrotka|biedronka|żabka|zabka|carrefour|kaufland|dino|netto|rossmann|intermarch|продукт/i,
+'Кафе и рестораны':/кафе|кав.ярн|ресторан|coffee|кофе|кава|starbucks|mcdonald|макдональдс|burger|kfc|pizza|пицц|піц|sushi|суши|суші|bar\b|бар\b|cafe|restaurant|glovo|wolt|bolt food/i,
+'Транспорт':/taxi|такси|таксі|uber|\bbolt\b|uklon|уклон|metro|метро|азс|fuel|shell|\bbp\b|okko|окко|\bwog\b|socar|upg|orlen|парков|parking|rail|укрзалізниц|укрзализниц|\bpkp\b|flixbus|autobus|маршрутк/i,
+'Здоровье':/аптек|apteka|pharm|clinic|клиник|клінік|стоматолог|dental|doc\.ua|лікарн|медик|medic/i,
+'Связь и подписки':/netflix|spotify|apple\.com|icloud|google|youtube|київстар|kyivstar|vodafone|водафон|lifecell|лайфселл|укртелеком|ukrtelecom|subscription|підписк|подписк/i,
+'Развлечения':/cinema|кино|кіно|steam|playstation|xbox|театр|concert|концерт|multiplex|мультиплекс/i,
+'Одежда':/zara|h&m|uniqlo|reserved|sinsay|cropp|mohito|lc waikiki|answear|nike|adidas|одежд|одяг/i};
+const normCats=a=>(a||[]).map((c,i)=>({n:c.n,c:c.c||(DEF_CATS.find(d=>d[0]===c.n)||[])[1]||PALETTE[i%PALETTE.length],...((c.k||DEF_CATS.some(d=>d[0]===c.n))?{k:c.k||c.n}:{})}));
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ---------- валюты и курсы ----------
-const SYM={USD:'$',EUR:'€',PLN:'zł',GBP:'£',CZK:'Kč',UAH:'₴',RUB:'₽',JPY:'¥',CNY:'¥',TRY:'₺',CAD:'C$',AUD:'A$',HUF:'Ft',RON:'lei',BGN:'лв',ILS:'₪',INR:'₹',KRW:'₩',KZT:'₸',GEL:'₾'};
-const NAMES={USD:'доллар США',EUR:'евро',PLN:'злотый',GBP:'фунт',CHF:'франк',CZK:'чешская крона',UAH:'гривна',RUB:'рубль',TRY:'лира',CAD:'канадский доллар',AUD:'австралийский доллар',JPY:'иена',CNY:'юань',SEK:'шведская крона',NOK:'норвежская крона',DKK:'датская крона',HUF:'форинт',RON:'лей',BGN:'лев',ILS:'шекель',INR:'рупия',KRW:'вона',KZT:'тенге',GEL:'лари',AED:'дирхам ОАЭ',MXN:'песо',BRL:'реал',ZAR:'рэнд',SGD:'сингапурский доллар',HKD:'гонконгский доллар',NZD:'новозеландский доллар',THB:'бат'};
+const SYM={USD:'$',EUR:'€',PLN:'zł',GBP:'£',CZK:'Kč',UAH:'₴',JPY:'¥',CNY:'¥',TRY:'₺',CAD:'C$',AUD:'A$',HUF:'Ft',RON:'lei',BGN:'лв',ILS:'₪',INR:'₹',KRW:'₩',KZT:'₸',GEL:'₾'};
+const NAMES={USD:'доллар США',EUR:'евро',PLN:'злотый',GBP:'фунт',CHF:'франк',CZK:'чешская крона',UAH:'гривна',TRY:'лира',CAD:'канадский доллар',AUD:'австралийский доллар',JPY:'иена',CNY:'юань',SEK:'шведская крона',NOK:'норвежская крона',DKK:'датская крона',HUF:'форинт',RON:'лей',BGN:'лев',ILS:'шекель',INR:'рупия',KRW:'вона',KZT:'тенге',GEL:'лари',AED:'дирхам ОАЭ',MXN:'песо',BRL:'реал',ZAR:'рэнд',SGD:'сингапурский доллар',HKD:'гонконгский доллар',NZD:'новозеландский доллар',THB:'бат'};
 const CURS=Object.keys(NAMES);
 const sym=c=>SYM[c]||c;
 let RC={};try{RC=JSON.parse(localStorage.getItem('fin.rc'))||{}}catch(e){}
@@ -347,7 +517,7 @@ function detectCur(s){
   const m=s.toUpperCase().match(new RegExp('\\b('+CURS.join('|')+')\\b'));
   if(m)return m[1];
   if(/zł|\bzl\b/i.test(s))return'PLN';
-  if(/€/.test(s))return'EUR';if(/£/.test(s))return'GBP';if(/₽|руб/i.test(s))return'RUB';if(/₴|грн/i.test(s))return'UAH';if(/\$/.test(s))return'USD';
+  if(/€/.test(s))return'EUR';if(/£/.test(s))return'GBP';if(/₴|грн/i.test(s))return'UAH';if(/\$/.test(s))return'USD';
   return null;
 }
 async function getJson(url){
@@ -391,9 +561,9 @@ async function ensureRates(){
   }finally{rateBusy=false}
 }
 function fillCurSel(sel,val){
-  const fav=[...new Set([S.defCur,S.base,...(S.recent||[])])].filter(Boolean);
+  const fav=[...new Set([S.defCur,S.base,...(S.recent||[]),'UAH','PLN','EUR','USD'])].filter(Boolean);
   const rest=CURS.filter(c=>!fav.includes(c));
-  const opt=c=>`<option value="${c}">${c} · ${NAMES[c]||''}</option>`;
+  const opt=c=>`<option value="${c}">${c} · ${curName(c)}</option>`;
   sel.innerHTML=fav.map(opt).join('')+'<option disabled>──────────</option>'+rest.map(opt).join('');
   if(val&&!CURS.includes(val)&&!fav.includes(val))sel.insertAdjacentHTML('afterbegin',opt(val));
   sel.value=val||S.defCur;
@@ -405,7 +575,7 @@ let editId=null, selCat=null, pendingSrc=null, newColor=PALETTE[0], selDay=null,
 
 function norm(s){
   s.cats=normCats(s.cats);
-  const m={'$':'USD','€':'EUR','₽':'RUB','zł':'PLN','£':'GBP'};
+  const m={'$':'USD','€':'EUR','zł':'PLN','£':'GBP','₴':'UAH'};
   s.base=s.base||m[s.cur]||'USD';s.cur=sym(s.base);s.defCur=s.defCur||s.base;
   const now=Date.now();
   s.tx.forEach(t=>{if(!t.u){t.u=now;t.dirty=true}if(!t.cur)t.cur=s.base});
@@ -413,7 +583,7 @@ function norm(s){
   return s}
 function load(){
   let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(!(s&&s.tx))s={tx:[],cats:DEF_CATS.map(([n,c])=>({n,c})),cur:'$'};
+  if(!(s&&s.tx))s={tx:[],cats:DEF_CATS.map(([n,c])=>({n:T(n),c,k:n})),cur:'$'};
   return norm(s)}
 function persist(){localStorage.setItem(KEY,JSON.stringify(S))}
 function save(){persist();scheduleSync()}
@@ -427,7 +597,7 @@ const fmt=(n,c)=>{const[i,d]=numParts(n);return i+','+d+' '+sym(c||S.base)};
 const moneyHtml=n=>{const[i,d]=numParts(n);return `${i}<small>,${d}</small>`};
 let toastT;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2400)}
-function guessCat(text){for(const [c,re] of Object.entries(RULES)){const hit=S.cats.find(x=>(x.k||x.n)===c);if(hit&&re.test(text||''))return hit.n}return S.cats.some(x=>x.n==='Другое')?'Другое':(S.cats[S.cats.length-1]||{}).n}
+function guessCat(text){for(const [c,re] of Object.entries(RULES)){const hit=S.cats.find(x=>(x.k||x.n)===c);if(hit&&re.test(text||''))return hit.n}return (S.cats.find(x=>x.k==='Другое')||S.cats[S.cats.length-1]||{}).n}
 function parseAmount(v){
   let s=String(v).replace(/\s/g,'');
   const lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
@@ -437,13 +607,13 @@ function parseAmount(v){
 const ymOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 function dayLabel(iso){
   const d=new Date(iso+'T00:00'),t=new Date(today()+'T00:00'),diff=Math.round((t-d)/864e5);
-  if(diff===0)return'Сегодня';if(diff===1)return'Вчера';
-  return d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  if(diff===0)return T('Сегодня');if(diff===1)return T('Вчера');
+  return d.toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'});
 }
 
 // ---------- отрисовка ----------
 function render(){
-  const ml=view.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+  const ml=view.toLocaleDateString(LOC,{month:'long',year:'numeric'});
   $('month').textContent=ml;$('cTitle').textContent=ml;$('monthBtn').classList.toggle('f',!!selDay);
   const ym=ymOf(view),prev=ymOf(new Date(view.getFullYear(),view.getMonth()-1,1));
   const live=S.tx.filter(t=>!t.del);
@@ -454,8 +624,8 @@ function render(){
   const pend=items.filter(t=>conv(t)===null).length;
   $('sum').innerHTML=moneyHtml(total)+'<em>'+esc(sym(S.base))+'</em>';
   let dl='';
-  if(prevTotal>0&&total>0){const p=Math.round((total-prevTotal)/prevTotal*100);dl+=`<span class="delta"><b>${p>0?'+':p<0?'−':''}${Math.abs(p)}%</b>к прошлому месяцу</span>`}
-  if(pend)dl+=` <span class="delta">${pend} без курса, загрузится при сети</span>`;
+  if(prevTotal>0&&total>0){const p=Math.round((total-prevTotal)/prevTotal*100);dl+=`<span class="delta"><b>${p>0?'+':p<0?'−':''}${Math.abs(p)}%</b>${T('к прошлому месяцу')}</span>`}
+  if(pend)dl+=` <span class="delta">${T('{n} без курса, загрузится при сети',{n:pend})}</span>`;
   $('delta').innerHTML=dl;
   const by={};items.forEach(t=>by[t.cat]=(by[t.cat]||0)+val(t));
   const ents=Object.entries(by).sort((a,b)=>b[1]-a[1]);
@@ -467,19 +637,19 @@ function render(){
   $('cats').innerHTML=ents.map(([c,v])=>`<div class="crow${c===catFilter?' on':''}${dim(c)}" role="button" tabindex="0" data-cat="${esc(c)}" style="--c:${catColor(c)}"><span class="dot"></span><span class="n">${esc(c)}</span><span class="p">${total?Math.round(v/total*100):0}%</span><span class="v">${fmt(v)}</span></div>`).join('');
   renderCal(items);
   const shown=items.filter(t=>(!selDay||t.date===selDay)&&(!catFilter||t.cat===catFilter));
-  const n=shown.length,word=n%10===1&&n%100!==11?'запись':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'записи':'записей');
+  const n=shown.length,word=plural(n);
   if(selDay||catFilter){
     $('count').innerHTML=(selDay?`<button class="clr" data-clr="day">${esc(dayLabel(selDay))} ×</button>`:'')+(catFilter?`<button class="clr" data-clr="cat" style="--c:${catColor(catFilter)}">${esc(catFilter)} ×</button>`:'')+`<span class="cnt">${n} ${word} · ${fmt(shown.reduce((a,t)=>a+val(t),0))}</span>`;
   }else $('count').textContent=items.length?n+' '+word:'';
-  if(!shown.length){$('list').innerHTML=(selDay||catFilter)?'<div class="empty"><b>Ничего не найдено</b>Нет трат с такими условиями в этом месяце.</div>':'<div class="empty"><b>Пока пусто</b>Нажми «Добавить» или сфотографируй чек.</div>';return}
+  if(!shown.length){$('list').innerHTML=(selDay||catFilter)?`<div class="empty"><b>${T('Ничего не найдено')}</b>${T('Нет трат с такими условиями в этом месяце.')}</div>`:`<div class="empty"><b>${T('Пока пусто')}</b>${T('Нажми «Добавить» или сфотографируй чек.')}</div>`;return}
   let h='',cur='',dayTot=0,buf='';
   const flush=()=>{if(cur)h+=`<div class="sec" style="margin-top:22px"><b>${esc(dayLabel(cur))}</b><span>${fmt(dayTot)}</span></div><div class="card">${buf}</div>`;buf='';dayTot=0};
   for(const t of shown){
     if(t.date!==cur){flush();cur=t.date}
     dayTot+=val(t);
-    const src={applepay:' · Apple Pay',receipt:' · чек'}[t.src]||'';
+    const src={applepay:' · Apple Pay',receipt:' · '+T('чек')}[t.src]||'';
     const letter=esc((t.note||t.cat||'?').trim().charAt(0).toUpperCase()||'?');
-    buf+=`<button class="tx" data-id="${t.id}"><span class="gl" style="--c:${catColor(t.cat)}">${letter}</span><span class="mid"><b>${esc(t.note||t.cat||'Без названия')}</b><i>${esc(t.cat||'')}${src}</i></span><span class="amt">${moneyHtml(t.amount)} <small>${esc(sym(t.cur||S.base))}</small>${(t.cur||S.base)!==S.base?`<i class="cv">${conv(t)===null?'курс ожидается':'≈ '+fmt(conv(t))}</i>`:''}</span></button>`;
+    buf+=`<button class="tx" data-id="${t.id}"><span class="gl" style="--c:${catColor(t.cat)}">${letter}</span><span class="mid"><b>${esc(t.note||t.cat||T('Без названия'))}</b><i>${esc(t.cat||'')}${src}</i></span><span class="amt">${moneyHtml(t.amount)} <small>${esc(sym(t.cur||S.base))}</small>${(t.cur||S.base)!==S.base?`<i class="cv">${conv(t)===null?T('курс ожидается'):'≈ '+fmt(conv(t))}</i>`:''}</span></button>`;
   }
   flush();
   $('list').innerHTML=h;
@@ -491,8 +661,8 @@ function renderCal(items){
   const dim=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7;
   const by={};items.forEach(t=>by[t.date]=(by[t.date]||0)+(conv(t)||0));
   const mx=Math.max(0,...Object.values(by)),td=today();
-  const short=n=>n>=10000?Math.round(n/1000)+'к':n>=1000?(n/1000).toFixed(1).replace('.',',')+'к':String(Math.round(n));
-  let h='<div class="wd">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<span>${d}</span>`).join('')+'</div><div class="grid">';
+  const short=n=>n>=10000?Math.round(n/1000)+T('к'):n>=1000?(n/1000).toFixed(1).replace('.',',')+T('к'):String(Math.round(n));
+  let h='<div class="wd">'+weekdays().map(d=>`<span>${d}</span>`).join('')+'</div><div class="grid">';
   for(let i=0;i<off;i++)h+='<span class="cd pad"></span>';
   for(let d=1;d<=dim;d++){
     const iso=ymOf(view)+'-'+String(d).padStart(2,'0'),v=by[iso]||0,p=v&&mx?Math.round(14+v/mx*46):0;
@@ -522,12 +692,12 @@ async function updConv(){
   el.textContent='…';
   const x=await fetchRate(c,S.base,d);
   if(tok!==convTok)return;
-  el.textContent=x?'≈ '+fmt(a*x.r)+' · курс '+x.r.toFixed(4):'курс загрузится позже';
+  el.textContent=x?'≈ '+fmt(a*x.r)+' · '+T('курс')+' '+x.r.toFixed(4):T('курс загрузится позже');
 }
 ['fAmount','fDate'].forEach(i=>$(i).addEventListener('input',updConv));
 $('fCurSel').addEventListener('change',updConv);
 function openSheet(pref={},id=null){
-  editId=id;$('sheetTitle').textContent=id?'Правка':'Новая трата';
+  editId=id;$('sheetTitle').textContent=id?T('Правка'):T('Новая трата');
   $('fAmount').value=pref.amount??'';$('fNote').value=pref.note??'';$('fDate').value=pref.date||today();  fillCurSel($('fCurSel'),pref.cur||detectCur(pref.note)||S.defCur);updConv();
   selCat=pref.cat||guessCat(pref.note);$('ocrHint').textContent=pref.hint||'';
   $('fDel').hidden=!id;drawCats();openSh('sheet');
@@ -542,7 +712,7 @@ $('sheet').addEventListener('transitionend',()=>{if(!$('sheet').classList.contai
 $('fCancel').onclick=()=>{pendingSrc=null;closeSh('sheet')};
 $('fSave').onclick=()=>{
   const amount=parseAmount($('fAmount').value);
-  if(!(amount>0)){toast('Введи сумму');return}
+  if(!(amount>0)){toast(T('Введи сумму'));return}
   const cur=$('fCurSel').value||S.base;
   const rec={amount,note:$('fNote').value.trim(),cat:selCat,date:$('fDate').value||today(),cur};
   let t;
@@ -553,7 +723,7 @@ $('fSave').onclick=()=>{
   ensureRate(t).then(r=>{if(r==='ok'){save();render()}});
   selDay=null;const d=new Date(rec.date+'T00:00');view=new Date(d.getFullYear(),d.getMonth(),1);render();
 };
-$('fDel').onclick=()=>{if(!editId||!confirm('Удалить трату?'))return;const t=S.tx.find(x=>x.id===editId);t.del=true;touch(t);save();closeSh('sheet');render()};
+$('fDel').onclick=()=>{if(!editId||!confirm(T('Удалить трату?')))return;const t=S.tx.find(x=>x.id===editId);t.del=true;touch(t);save();closeSh('sheet');render()};
 $('list').onclick=e=>{const r=e.target.closest('.tx');if(r){const t=S.tx.find(x=>x.id===r.dataset.id);pendingSrc=null;openSheet(t,t.id)}};
 const shiftMonth=d=>{selDay=null;view=new Date(view.getFullYear(),view.getMonth()+d,1);render()};
 $('prev').onclick=()=>shiftMonth(-1);$('next').onclick=()=>shiftMonth(1);
@@ -561,9 +731,9 @@ $('cPrev').onclick=()=>shiftMonth(-1);$('cNext').onclick=()=>shiftMonth(1);
 
 // ---------- распознавание чека (Tesseract.js, локально в браузере) ----------
 let tessLoading=null;
-function loadTess(){return tessLoading||(tessLoading=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=res;s.onerror=()=>{tessLoading=null;rej(new Error('Не удалось загрузить OCR (нужен интернет)'))};document.head.appendChild(s)}))}
-const KEYW=/suma|razem|do zap[łl]aty|nale[żz]no[śs][ćc]|итог|к оплате|к уплате|всего|total|amount due|balance due|grand|got[óo]wk|karta|p[łl]atno/i;
-const SKIPW=/ptu|vat|ндс|tax|podat|opodat|sprzeda[żz]|rabat|скидк|reszta|zmiana|sdach|change/i;
+function loadTess(){return tessLoading||(tessLoading=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=res;s.onerror=()=>{tessLoading=null;rej(new Error(T('Не удалось загрузить OCR (нужен интернет)')))};document.head.appendChild(s)}))}
+const KEYW=/suma|razem|do zap[łl]aty|nale[żz]no[śs][ćc]|сума|разом|до сплати|всього|підсумок|итог|к оплате|к уплате|всего|total|amount due|balance due|grand|got[óo]wk|karta|p[łl]atno|готівк|картк|карта/i;
+const SKIPW=/ptu|vat|пдв|ндс|tax|podat|opodat|sprzeda[żz]|rabat|знижк|скидк|reszta|zmiana|решта|сдач|change/i;
 const numRe=/\d{1,3}(?:[  ]\d{3})*[.,]\d{2}(?!\d)|\d+[.,]\d{2}(?!\d)/g;
 const numsOf=l=>(l.match(numRe)||[]).map(x=>parseAmount(x.replace(/[\s ]/g,''))).filter(isFinite);
 function parseOne(text){
@@ -589,7 +759,7 @@ function parseReceipt(texts){
   else{const all=ps.flatMap(p=>p.all);if(all.length)amount=Math.max(...all)}
   const joined=texts.join('\n');
   const lines=ps[0].lines.length>=ps[ps.length-1].lines.length?ps[0].lines:ps[ps.length-1].lines;
-  const generic=/sklep|paragon|fiskal|^nip|bdo|ul\.|tel\b|www|\d{2}-\d{3}|faktura|kasa|wielobran|чек|касс|инн/i;
+  const generic=/sklep|paragon|fiskal|^nip|bdo|ul\.|tel\b|www|\d{2}-\d{3}|faktura|kasa|wielobran|чек|каса|касс|фіскал|іпн/i;
   const merchant=(lines.find(l=>{const L=(l.match(/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźżА-Яа-я]/g)||[]).length;return L>=4&&L/l.length>0.7&&!generic.test(l)})||'').replace(/[^\wĄĆĘŁŃÓŚŹŻąćęłńóśźżА-Яа-я .&'-]/g,'').trim().slice(0,40);
   let date;
   let m=joined.match(/(20\d{2})[-.\/](0[1-9]|1[0-2])[-.\/](0[1-9]|[12]\d|3[01])/);
@@ -638,10 +808,10 @@ async function prepReceipt(file,W){
 $('scan').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
-  toast('Распознаю чек…');
+  toast(T('Распознаю чек…'));
   try{
     await loadTess();
-    const w=await Tesseract.createWorker('pol+eng');
+    const w=await Tesseract.createWorker(L==='uk'?'pol+eng+ukr':'pol+eng');
     const texts=[];
     try{
       for(const [W,psm] of [[800,'6'],[900,'4'],[700,'6']]){
@@ -651,8 +821,8 @@ $('file').onchange=async e=>{
     }finally{await w.terminate()}
     const r=parseReceipt(texts);
     pendingSrc='receipt';
-    openSheet({...r,hint:'Распознано автоматически — проверь сумму и название.'});
-  }catch(err){toast(err.message||'Ошибка распознавания');pendingSrc=null}
+    openSheet({...r,hint:T('Распознано автоматически — проверь сумму и название.')});
+  }catch(err){toast(err.message||T('Ошибка распознавания'));pendingSrc=null}
 };
 
 // ---------- настройки ----------
@@ -667,14 +837,14 @@ $('gear').onclick=()=>{drawSet();updSyncUI();openSh('set');checkAdmin()};
 $('sClose').onclick=()=>{closeSh('set');try{
   const b=$('sBase').value||S.base,d=$('sDef').value||S.defCur;
   if(b!==S.base||d!==S.defCur){S.base=b;S.cur=sym(b);S.defCur=d;setTouch()}
-  save();render();ensureRates()}catch(e){toast('Ошибка: '+e.message)}};
+  save();render();ensureRates()}catch(e){toast(T('Ошибка')+': '+e.message)}};
 $('sX').onclick=()=>$('sClose').onclick();
 // ---------- редактор категории ----------
 let ceOld=null,ceColor=PALETTE[0];
 function drawCeSw(){$('ceSw').innerHTML=PALETTE.map(c=>`<button type="button" class="${c.toLowerCase()===ceColor.toLowerCase()?'on':''}" style="--c:${c}" data-c="${c}" aria-label="Цвет"></button>`).join('');$('ceCustom').value=/^#[0-9a-f]{6}$/i.test(ceColor)?ceColor:'#9aa3b2'}
 function openCatEdit(name){
   const c=name?S.cats.find(x=>x.n===name):null;ceOld=c?c.n:null;
-  $('ceTitle').textContent=c?'Категория':'Новая категория';$('ceName').value=c?c.n:'';
+  $('ceTitle').textContent=c?T('Категория'):T('Новая категория');$('ceName').value=c?c.n:'';
   ceColor=c?c.c:PALETTE[S.cats.length%PALETTE.length];$('ceDel').hidden=!c;$('ceErr').textContent='';
   drawCeSw();openSh('catSheet');if(!c)setTimeout(()=>$('ceName').focus(),250);
 }
@@ -687,8 +857,8 @@ const closeCe=()=>closeSh('catSheet');
 $('ceX').onclick=closeCe;$('catSheet').addEventListener('click',e=>{if(e.target===$('catSheet'))closeCe()});
 $('ceSave').onclick=()=>{
   const n=$('ceName').value.trim();
-  if(!n){$('ceErr').textContent='Введи название';return}
-  if(S.cats.some(c=>c.n.toLowerCase()===n.toLowerCase()&&c.n!==ceOld)){$('ceErr').textContent='Такая категория уже есть';return}
+  if(!n){$('ceErr').textContent=T('Введи название');return}
+  if(S.cats.some(c=>c.n.toLowerCase()===n.toLowerCase()&&c.n!==ceOld)){$('ceErr').textContent=T('Такая категория уже есть');return}
   if(ceOld===null){S.cats.push({n,c:ceColor})}
   else{
     const c=S.cats.find(x=>x.n===ceOld);
@@ -704,20 +874,47 @@ $('ceSave').onclick=()=>{
 };
 $('ceDel').onclick=()=>{
   if(ceOld===null)return;
-  if(S.cats.length<=1){toast('Нужна хотя бы одна категория');return}
-  const to=(S.cats.find(c=>c.n==='Другое'&&c.n!==ceOld)||S.cats.find(c=>c.n!==ceOld)).n;
+  if(S.cats.length<=1){toast(T('Нужна хотя бы одна категория'));return}
+  const to=(S.cats.find(c=>c.k==='Другое'&&c.n!==ceOld)||S.cats.find(c=>c.n!==ceOld)).n;
   const used=S.tx.filter(t=>!t.del&&t.cat===ceOld);
-  const msg=used.length?`Удалить «${ceOld}»? ${used.length} трат перейдут в «${to}».`:`Удалить «${ceOld}»?`;
+  const msg=used.length?T('Удалить «{c}»? Витрат: {n}. Они перейдут в «{to}».',{c:ceOld,n:used.length,to}):T('Удалить «{c}»?',{c:ceOld});
   if(!confirm(msg))return;
   S.tx.forEach(t=>{if(t.cat===ceOld){t.cat=to;touch(t)}});
   if(catFilter===ceOld)catFilter=null;
   S.cats=S.cats.filter(c=>c.n!==ceOld);
   setTouch();save();closeCe();drawSet();render();
 };
-$('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(applePayLink().replace('AMOUNT','').replace('MERCHANT',''));toast('Ссылка скопирована')}catch(e){prompt('Скопируй ссылку:',applePayLink())}};
+$('sCopy').onclick=async()=>{try{await navigator.clipboard.writeText(applePayLink().replace('AMOUNT','').replace('MERCHANT',''));toast(T('Ссылка скопирована'))}catch(e){prompt(T('Скопируй ссылку:'),applePayLink())}};
 $('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='finance-backup-'+today()+'.json';a.click()};
 $('imp').onclick=()=>$('impFile').click();
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.tx||!d.cats)throw 0;if(confirm('Заменить текущие данные импортируемыми?')){S=norm(d);S.lastPull=0;S.uid=user?user.id:undefined;S.tx.forEach(touch);setTouch();save();drawSet();render()}}catch(_){toast('Неверный файл')}e.target.value=''};
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.tx||!d.cats)throw 0;if(confirm(T('Заменить текущие данные импортируемыми?'))){S=norm(d);S.lastPull=0;S.uid=user?user.id:undefined;S.tx.forEach(touch);setTouch();save();drawSet();render()}}catch(_){toast(T('Неверный файл'))}e.target.value=''};
+
+
+// ---------- переключение языка ----------
+function relangCats(from,to){
+  let ch=false;
+  S.cats.forEach(c=>{
+    if(c.k&&c.n===trIn(from,c.k)){
+      const nn=trIn(to,c.k);
+      if(nn!==c.n&&!S.cats.some(x=>x!==c&&x.n===nn)){S.tx.forEach(t=>{if(t.cat===c.n){t.cat=nn;touch(t)}});if(catFilter===c.n)catFilter=nn;c.n=nn;ch=true}
+    }
+  });
+  if(ch){setTouch();save()}
+}
+function setLang(l){
+  if(!LANGS[l])return;
+  const old=L;L=l;LOC=LANGS[l].loc;
+  try{localStorage.setItem('fin.lang',l)}catch(e){}
+  if(old!==l)relangCats(old,l);
+  trStatic();
+  $('aLangs').innerHTML=Object.entries(LANGS).map(([k,v])=>`<button type="button" data-l="${k}" class="${k===L?'on':''}">${v.name}</button>`).join('');
+  $('sLang').innerHTML=Object.entries(LANGS).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');$('sLang').value=L;
+  $('sheetTitle').textContent=editId?T('Правка'):T('Новая трата');$('ceTitle').textContent=ceOld?T('Категория'):T('Новая категория');
+  if(typeof setMode==='function')setMode(authMode);
+  updSyncUI();drawSet();render();
+}
+$('aLangs').onclick=e=>{const b=e.target.closest('button');if(b)setLang(b.dataset.l)};
+$('sLang').onchange=()=>setLang($('sLang').value);
 
 // ---------- Apple Pay / ссылка: #add?amount=12.5&merchant=Starbucks[&cat=Кафе][&date=2026-11-03] ----------
 function handleHash(){
@@ -731,7 +928,7 @@ function handleHash(){
   const note=(p.get('merchant')||p.get('note')||'').trim();
   if(!(amount>0)){
     pendingSrc='applepay';
-    if(!$('app').hidden)openSheet({note,cur:tcur,hint:'Оплата Apple Pay — введи сумму.'});
+    if(!$('app').hidden)openSheet({note,cur:tcur,hint:T('Оплата Apple Pay — введи сумму.')});
     return;
   }
   const cat=S.cats.some(c=>c.n===p.get('cat'))?p.get('cat'):guessCat(note);
@@ -739,7 +936,7 @@ function handleHash(){
   const nt={id:uid(),src:'applepay',amount:Math.abs(amount),note,cat,date,cur:tcur,u:Date.now(),dirty:true};
   S.tx.push(nt);save();ensureRate(nt).then(r=>{if(r==='ok'){save();render()}});
   const d=new Date(date+'T00:00');view=new Date(d.getFullYear(),d.getMonth(),1);
-  render();toast('Записано: '+fmt(Math.abs(amount),tcur));
+  render();toast(T('Записано: ')+fmt(Math.abs(amount),tcur));
 }
 window.addEventListener('hashchange',handleHash);
 
@@ -755,7 +952,7 @@ function gate(){
 }
 function updSyncUI(msg){
   $('acct').hidden=!(sbReady()&&user);
-  if(user){$('acEmail').textContent=user.email||'';$('syncStat').textContent=msg||'Готово'}
+  if(user){$('acEmail').textContent=user.email||'';$('syncStat').textContent=msg||T('Готово')}
 }
 function initSync(){
   if(recovering)setMode('reset');
@@ -765,7 +962,7 @@ function initSync(){
     try{await loadSb()}catch(e){return}
     sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'fin.auth'}});
     const {data}=await sb.auth.getSession();user=data.session?data.session.user:null;authChecked=true;
-    if(recovering&&!user){recovering=false;setMode('in');setErr('Ссылка недействительна или устарела. Запроси новое письмо.')}
+    if(recovering&&!user){recovering=false;setMode('in');setErr(T('Ссылка недействительна или устарела. Запроси новое письмо.'))}
     sb.auth.onAuthStateChange((ev,s)=>{user=s?s.user:null;if(ev==='PASSWORD_RECOVERY'){recovering=true;setMode('reset')}gate();updSyncUI();if(user&&!recovering){handleHash();sync()}});
     gate();updSyncUI();if(user)sync();
   })();
@@ -774,10 +971,10 @@ function scheduleSync(){clearTimeout(syncT);syncT=setTimeout(sync,800)}
 async function sync(){
   if(!sb||!user||!navigator.onLine)return;
   if(syncing){again=true;return}
-  syncing=true;updSyncUI('Синхронизация…');
+  syncing=true;updSyncUI(T('Синхронизация…'));
   try{
     if(S.uid&&S.uid!==user.id){
-      if(!confirm('Это другой аккаунт. Заменить данные на устройстве данными этого аккаунта?')){await sb.auth.signOut();return}
+      if(!confirm(T('Это другой аккаунт. Заменить данные на устройстве данными этого аккаунта?'))){await sb.auth.signOut();return}
       S.tx=[];S.lastPull=0;S.setU=0;S.setDirty=false;
     }
     S.uid=user.id;
@@ -812,8 +1009,8 @@ async function sync(){
       if(rows.length<1000)break;
     }
     persist();render();ensureRates();
-    updSyncUI('Обновлено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
-  }catch(e){updSyncUI('Ошибка: '+(e.message||e))}
+    updSyncUI(T('Обновлено')+' '+new Date().toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){updSyncUI(T('Ошибка')+': '+(e.message||e))}
   finally{syncing=false;if(again){again=false;scheduleSync()}}
 }
 
@@ -824,57 +1021,57 @@ function setMode(m){
   const rs=m==='reset';
   $('aTabs').hidden=rs;$('aTitle').hidden=!rs;$('aEmailRow').hidden=rs;
   $('aCodeRow').hidden=m!=='up';$('aForgot').hidden=m!=='in';
-  $('aGo').textContent=rs?'Сохранить пароль':m==='up'?'Создать аккаунт':'Войти';
+  $('aGo').textContent=rs?T('Сохранить пароль'):m==='up'?T('Создать аккаунт'):T('Войти');
   $('aPass').autocomplete=m==='in'?'current-password':'new-password';
-  $('aPass').placeholder=rs?'Новый пароль (от 6 символов)':'Минимум 6 символов';
+  $('aPass').placeholder=rs?T('Новый пароль (от 6 символов)'):T('Минимум 6 символов');
   setErr('');
 }
 function setErr(t,ok){const e=$('aErr');e.textContent=t;e.className='err'+(ok?' ok':'')}
 function authMsg(m){
   m=m||'';
-  if(/invalid login/i.test(m))return'Неверный email или пароль';
-  if(/already registered|already been registered/i.test(m))return'Этот email уже зарегистрирован';
-  if(/database error|invalid_invite|invite/i.test(m))return'Неверный код доступа или он уже использован';
-  if(/password should be|at least/i.test(m))return'Пароль слишком короткий (от 6 символов)';
-  if(/valid email|invalid email|unable to validate email/i.test(m))return'Проверь email';
-  if(/rate limit|too many/i.test(m))return'Слишком много попыток, подожди немного';
-  if(/not authorized|not_authorized/i.test(m))return'Письмо отправить нельзя: почта не настроена для этого адреса';
-  if(/same password|different from the old/i.test(m))return'Новый пароль должен отличаться от старого';
-  if(/session missing|expired/i.test(m))return'Ссылка устарела. Запроси новое письмо.';
-  if(/fetch|network/i.test(m))return'Нет соединения';
+  if(/invalid login/i.test(m))return T('Неверный email или пароль');
+  if(/already registered|already been registered/i.test(m))return T('Этот email уже зарегистрирован');
+  if(/database error|invalid_invite|invite/i.test(m))return T('Неверный код доступа или он уже использован');
+  if(/password should be|at least/i.test(m))return T('Пароль слишком короткий (от 6 символов)');
+  if(/valid email|invalid email|unable to validate email/i.test(m))return T('Проверь email');
+  if(/rate limit|too many/i.test(m))return T('Слишком много попыток, подожди немного');
+  if(/not authorized|not_authorized/i.test(m))return T('Письмо отправить нельзя: почта не настроена для этого адреса');
+  if(/same password|different from the old/i.test(m))return T('Новый пароль должен отличаться от старого');
+  if(/session missing|expired/i.test(m))return T('Ссылка устарела. Запроси новое письмо.');
+  if(/fetch|network/i.test(m))return T('Нет соединения');
   return m;
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 async function doReset(){
   const password=$('aPass').value;
-  if(password.length<6)return setErr('Пароль от 6 символов');
+  if(password.length<6)return setErr(T('Пароль от 6 символов'));
   $('aGo').disabled=true;setErr('');
   try{
-    if(!sb)throw new Error('Нет соединения');
+    if(!sb)throw new Error(T('Нет соединения'));
     const {error}=await sb.auth.updateUser({password});
     if(error)throw error;
     recovering=false;$('aPass').value='';setMode('in');
     history.replaceState(null,'',location.pathname);
-    gate();updSyncUI();toast('Пароль изменён');sync();
+    gate();updSyncUI();toast(T('Пароль изменён'));sync();
   }catch(err){setErr(authMsg(err.message))}
   finally{$('aGo').disabled=false}
 }
-$('aForgot').onclick=()=>setErr('Напиши администратору: он задаст тебе новый пароль.',true);
+$('aForgot').onclick=()=>setErr(T('Напиши администратору: он задаст тебе новый пароль.'),true);
 $('aForm').onsubmit=async e=>{
   e.preventDefault();
   if(authMode==='reset')return doReset();
   const email=$('aEmail').value.trim(),password=$('aPass').value,code=$('aCode').value.trim();
-  if(!email||password.length<6)return setErr('Введи email и пароль от 6 символов');
-  if(authMode==='up'&&!code)return setErr('Введи код доступа');
+  if(!email||password.length<6)return setErr(T('Введи email и пароль от 6 символов'));
+  if(authMode==='up'&&!code)return setErr(T('Введи код доступа'));
   $('aGo').disabled=true;setErr('');
   try{
     if(sbP)await sbP;
-    if(!sb)throw new Error('Нет соединения');
+    if(!sb)throw new Error(T('Нет соединения'));
     const {data,error}=await(authMode==='up'
       ?sb.auth.signUp({email,password,options:{data:{invite_code:code}}})
       :sb.auth.signInWithPassword({email,password}));
     if(error)throw error;
-    if(authMode==='up'&&!data.session){setErr('Проверь почту и подтверди email.',true);return}
+    if(authMode==='up'&&!data.session){setErr(T('Проверь почту и подтверди email.'),true);return}
     $('aPass').value='';$('aCode').value='';
   }catch(err){setErr(authMsg(err.message))}
   finally{$('aGo').disabled=false}
@@ -886,15 +1083,15 @@ async function checkAdmin(){
   try{const {data,error}=await sb.rpc('is_admin');isAdmin=!error&&data===true}catch(e){isAdmin=false}
   $('adm').hidden=!isAdmin;
 }
-const dShort=s=>s?new Date(s).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'—';
+const dShort=s=>s?new Date(s).toLocaleDateString(LOC,{day:'numeric',month:'short'}):'—';
 async function loadUsers(){
-  $('admList').innerHTML='<div class="kv"><span>Загрузка…</span></div>';$('admHint').textContent='';
+  $('admList').innerHTML='<div class="kv"><span>'+T('Загрузка…')+'</span></div>';$('admHint').textContent='';
   const {data,error}=await sb.rpc('admin_list_users');
-  if(error){$('admList').innerHTML='';$('admHint').textContent='Ошибка: '+error.message;return}
-  admUsers=data||[];$('admHint').textContent='Всего пользователей: '+admUsers.length;
-  $('admList').innerHTML=admUsers.map(u=>`<div class="urow"><div class="mid"><b>${esc(u.email||'без email')}${user&&u.id===user.id?' · вы':''}</b><i>рег. ${dShort(u.created_at)} · вход ${dShort(u.last_sign_in_at)} · ${u.tx_count} трат</i></div><button class="mini" data-id="${u.id}">Пароль</button></div>`).join('');
+  if(error){$('admList').innerHTML='';$('admHint').textContent=T('Ошибка')+': '+error.message;return}
+  admUsers=data||[];$('admHint').textContent=T('Всего пользователей: ')+admUsers.length;
+  $('admList').innerHTML=admUsers.map(u=>`<div class="urow"><div class="mid"><b>${esc(u.email||T('без email'))}${user&&u.id===user.id?T(' · вы'):''}</b><i>${T('рег.')} ${dShort(u.created_at)} · ${T('вход')} ${dShort(u.last_sign_in_at)} · ${u.tx_count} ${T('трат')}</i></div><button class="mini" data-id="${u.id}">Пароль</button></div>`).join('');
 }
-$('admOpen').onclick=()=>{if(!sb)return toast('Нет соединения');openSh('admSheet');loadUsers()};
+$('admOpen').onclick=()=>{if(!sb)return toast(T('Нет соединения'));openSh('admSheet');loadUsers()};
 $('admX').onclick=()=>closeSh('admSheet');
 $('admList').onclick=e=>{
   const b=e.target.closest('.mini');if(!b)return;
@@ -907,31 +1104,32 @@ $('pwGen').onclick=()=>{$('pwVal').value=genPw()};
 $('pwX').onclick=()=>closeSh('pwSheet');
 $('pwSave').onclick=async()=>{
   const pw=$('pwVal').value;
-  if(pw.length<6){$('pwErr').textContent='Пароль от 6 символов';return}
+  if(pw.length<6){$('pwErr').textContent=T('Пароль от 6 символов');return}
   $('pwSave').disabled=true;$('pwErr').textContent='';
   const {error}=await sb.rpc('admin_set_password',{target:pwTarget.id,new_password:pw});
   $('pwSave').disabled=false;
-  if(error){$('pwErr').textContent='Ошибка: '+error.message;return}
-  closeSh('pwSheet');toast('Пароль изменён: '+pwTarget.email);
+  if(error){$('pwErr').textContent=T('Ошибка')+': '+error.message;return}
+  closeSh('pwSheet');toast(T('Пароль изменён: ')+pwTarget.email);
 };
 ['admSheet','pwSheet'].forEach(id=>$(id).addEventListener('click',e=>{if(e.target===$(id))closeSh(id)}));
 $('aSync').onclick=()=>sync();
 $('aDel').onclick=async()=>{
-  if(!sb||!user||!confirm('Удалить аккаунт и все данные безвозвратно?'))return;
-  if(!confirm('Точно удалить? Отменить нельзя.'))return;
+  if(!sb||!user||!confirm(T('Удалить аккаунт и все данные безвозвратно?')))return;
+  if(!confirm(T('Точно удалить? Отменить нельзя.')))return;
   const {error}=await sb.rpc('delete_my_account');
-  if(error){toast('Ошибка: '+error.message);return}
+  if(error){toast(T('Ошибка')+': '+error.message);return}
   try{localStorage.removeItem(KEY)}catch(e){}
   await sb.auth.signOut();location.reload()};
-$('aOut').onclick=async()=>{if(!confirm('Выйти из аккаунта? Данные на устройстве сохранятся.'))return;closeSh('set');if(sb)await sb.auth.signOut();user=null;gate()};
+$('aOut').onclick=async()=>{if(!confirm(T('Выйти из аккаунта? Данные на устройстве сохранятся.')))return;closeSh('set');if(sb)await sb.auth.signOut();user=null;gate()};
 window.addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 
 if(/error_code=|error_description=/.test(location.hash)){
   const expired=/otp_expired/.test(location.hash);
   history.replaceState(null,'',location.pathname);
-  setMode('in');setErr(expired?'Ссылка устарела. Запроси новое письмо.':'Не удалось выполнить действие по ссылке.');
+  setMode('in');setErr(expired?T('Ссылка устарела. Запроси новое письмо.'):T('Не удалось выполнить действие по ссылке.'));
 }
+setLang(L);
 render();handleHash();initSync();ensureRates();window.addEventListener('online',ensureRates);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>

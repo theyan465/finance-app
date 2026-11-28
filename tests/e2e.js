@@ -45,8 +45,8 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m); } };
 const norm = s => (s || '').replace(/[  \s]+/g, ' ').trim();
 
-async function newPage(browser, { rates = true, cfg = '' } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU', serviceWorkers: 'block' });
+async function newPage(browser, { rates = true, cfg = '', locale = 'ru-RU' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   page.rateOn = rates; page.rateCalls = 0;
@@ -250,6 +250,44 @@ const sum = async page => norm(await page.textContent('#sum'));
     await p5.reload(); await p5.waitForSelector('#addBtn');
     ok(await p5.evaluate(() => S.cats.some(c => c.n === 'Питомец') && !S.cats.some(c => c.n === 'Еда дома')), 'изменения сохранились после перезагрузки');
     ok(p5.errors.length === 0, 'нет ошибок JS (категории)');
+
+    console.log('13. Языки: uk / ru / en, без российского контента');
+    const noLang = () => { const c = document.body.cloneNode(true); c.querySelectorAll('#sLang,#aLangs,script,style').forEach(e => e.remove()); return c.textContent; };
+    const p6 = await newPage(browser, { locale: 'en-US' });
+    p6.on('dialog', d => d.accept());
+    await p6.goto(base); await p6.waitForSelector('#addBtn');
+    ok(await p6.evaluate(() => L) === 'en', 'язык браузера en → интерфейс английский');
+    const enText = await p6.evaluate(noLang);
+    ok(!/[А-Яа-яЁёІіЇїЄє]/.test(enText), 'в английском интерфейсе нет кириллицы: ' + (enText.match(/.{0,20}[А-Яа-яЁёІіЇїЄє]+.{0,10}/) || [''])[0]);
+    ok(/Settings/.test(enText) && /Groceries/.test(await p6.evaluate(() => S.cats.map(c => c.n).join(','))), 'английские надписи и категории');
+    ok(await p6.evaluate(() => document.documentElement.lang) === 'en', 'html lang=en');
+    await addTx(p6, 12, 'USD', 'Silpo');
+    ok(/Groceries/.test(norm(await p6.textContent('#list'))), 'Silpo → Groceries');
+    ok(/1 entry/.test(norm(await p6.textContent('#count'))), 'плюрализация en: 1 entry: ' + norm(await p6.textContent('#count')));
+    ok(!(await p6.evaluate(() => [...document.querySelectorAll('#fCurSel option,#sBase option')].some(o => o.value === 'RUB'))), 'рубля нет в списке валют');
+    ok(await p6.evaluate(() => ['Пятёрочка', 'Магнит', 'Перекрёсток', 'Дикси', 'Яндекс Go', 'РЖД', 'Wildberries', 'Лента'].map(x => guessCat(x))).then(a => a.every(c => c === 'Other')), 'российские сети больше не распознаются');
+    ok(await p6.evaluate(() => ['Сільпо', 'АТБ', 'Novus', 'Нова пошта'].map(x => guessCat(x))).then(a => a[0] === 'Groceries' && a[1] === 'Groceries' && a[2] === 'Groceries'), 'украинские сети распознаются');
+    await p6.click('#gear'); await p6.selectOption('#sLang', 'uk'); await p6.waitForTimeout(300);
+    ok(await p6.evaluate(() => L) === 'uk', 'переключение на украинский');
+    const ukText = await p6.evaluate(noLang);
+    ok(/Налаштування/.test(ukText) && /Мова/.test(ukText) && !/[ыэъё]/i.test(ukText), 'украинские надписи без русских букв: ' + (ukText.match(/.{0,15}[ыэъё].{0,10}/i) || [''])[0]);
+    ok(await p6.evaluate(() => S.cats.some(c => c.n === 'Продукти') && S.tx[0].cat === 'Продукти'), 'категории и траты переименованы на украинский');
+    await p6.click('#sClose'); await p6.waitForTimeout(200);
+    ok(/1 запис/.test(norm(await p6.textContent('#count'))) && /Продукти/.test(await p6.textContent('#list')), 'плюрализация uk + список на украинском: ' + norm(await p6.textContent('#count')));
+    ok(await p6.evaluate(() => localStorage.getItem('fin.lang')) === 'uk', 'язык запомнен');
+    await p6.reload(); await p6.waitForSelector('#addBtn');
+    ok(await p6.evaluate(() => L) === 'uk', 'после перезагрузки язык остался украинским');
+    await p6.click('#gear'); await p6.selectOption('#sLang', 'ru'); await p6.click('#sClose');
+    ok(await p6.evaluate(() => S.cats.some(c => c.n === 'Продукты') && S.tx[0].cat === 'Продукты'), 'возврат на русский переименовал категории обратно');
+    ok(p6.errors.length === 0, 'нет ошибок JS (языки)');
+    const p7 = await newPage(browser, { locale: 'uk-UA', cfg: "window.FIN_CONFIG={url:'https://x.supabase.co',key:'k'}" });
+    await p7.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ contentType: 'text/javascript', body: FAKE_SB }));
+    await p7.goto(base); await p7.waitForSelector('#auth:not([hidden])');
+    ok(/Увійти/.test(await p7.textContent('#aGo')), 'экран входа на украинском');
+    await p7.click('#aLangs button[data-l="en"]');
+    ok(/Sign in/.test(await p7.textContent('#aGo')) && await p7.getAttribute('#aPass', 'placeholder') === 'At least 6 characters', 'переключатель языка на экране входа');
+    await p7.click('#aTabs button[data-m="up"]');
+    ok(/Create account/.test(await p7.textContent('#aGo')), 'вкладка регистрации переведена');
 
     ok(page.errors.length === 0 && p2.errors.length === 0, 'нет ошибок JS на страницах ' + page.errors.concat(p2.errors).join('|'));
   } catch (e) { fail++; console.log('  CRASH', e.message); }
